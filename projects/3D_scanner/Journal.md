@@ -70,7 +70,7 @@ As I tried fixing the problem and wasted the whole class figuring out the soluti
 John were able to implement the code into our device with difference approach by instead of using VScode to using traditional Arduino IDE and get it to work. Our plan were successfully implemented by doing a 360 degree scan rotation before measuring each level up by using stepper motor to control the x-axis until there nothing were able to detect. However, our team still need to move the code from Arduino to VScode because of graphing limitation, by using VScode we’ll able to use matlab extension to plot each coordinate into 3-D plane and connect those from a cloud dots into a Mesh.
 
 ### Code
-''' 
+```cpp
 const int stepX = 2;
 const int dirX = 5;
 
@@ -122,5 +122,4 @@ if (currentTime - lastStepY >= slowSpeed) {
   digitalWrite(stepY, LOW);
   }
 } 
-'''
 # Progress 3

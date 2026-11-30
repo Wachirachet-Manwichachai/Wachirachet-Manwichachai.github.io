@@ -121,5 +121,166 @@ if (currentTime - lastStepY >= slowSpeed) {
   delayMicroseconds(5);
   digitalWrite(stepY, LOW);
   }
-} 
-# Progress 3
+}
+```
+# Progress 3 
+### New code
+```cpp
+#include <Arduino.h>
+#include <math.h>
+const byte SENSOR_PIN = A4; // SDA header on the shield
+const byte STEP_X = 2, DIR_X = 5;
+const byte STEP_Y = 3, DIR_Y = 6;
+const byte STEP_Z = 4, DIR_Z = 7;
+const byte ENABLE_PIN = 8;
+// EDIT THESE TO MATCH YOUR MACHINE:
+const long Y_STEPS_PER_REV = 600;
+const int POINTS_PER_REV = 100;
+const long LIFT_STEPS_PER_LAYER = 10;
+const int NUM_LAYERS = 10; // Exactly ten (scan rotation + small lift) cycles
+const byte X_UP = HIGH, Z_UP = HIGH, Y_FORWARD = HIGH;
+const unsigned int STEP_INTERVAL_US = 10000; // Larger = slower
+const float ADC_REFERENCE_VOLTS = 5.0;
+bool liveReadings = true;
+bool stopped = false;
+bool stopRequested() {
+while (Serial.available()) {
+char c = Serial.read();
+if (c == 'q' || c == 'Q') stopped = true;
+// Other commands received during motion are discarded.
+}
+return stopped;
+}
+bool waitWithStop(unsigned long durationMs) {
+unsigned long start = millis();
+while (millis() - start < durationMs) {
+if (stopRequested()) return false;
+delay(1);
+}
+return true;
+}
+void setLiftDirection(bool upward) {
+// Reverse each motor relative to its own calibrated upward direction.
+digitalWrite(DIR_X, upward ? X_UP : (X_UP == HIGH ? LOW : HIGH));
+digitalWrite(DIR_Z, upward ? Z_UP : (Z_UP == HIGH ? LOW : HIGH));
+delayMicroseconds(10); // Allow direction signals to settle before stepping
+}
+bool moveSteps(bool lift, long count) {
+for (long i = 0; i < count; i++) {
+if (stopRequested()) return false;
+if (lift) {
+digitalWrite(STEP_X, HIGH);
+digitalWrite(STEP_Z, HIGH);
+} else digitalWrite(STEP_Y, HIGH);
+delayMicroseconds(5);
+digitalWrite(STEP_X, LOW);
+digitalWrite(STEP_Y, LOW);
+digitalWrite(STEP_Z, LOW);
+delayMicroseconds(STEP_INTERVAL_US - 5);
+}
+return true;
+}
+bool printReading(int layer, float angle, long liftSteps) {
+// Let mechanics settle and allow a fresh sensor measurement after moving.
+if (!waitWithStop(100)) return false;
+unsigned long total = 0;
+for (byte i = 0; i < 5; i++) {
+if (!waitWithStop(50)) return false;
+total += analogRead(SENSOR_PIN);
+}
+float raw = total / 5.0;
+float volts = raw * ADC_REFERENCE_VOLTS / 1023.0;
+float cm = volts > 0.1 ? 27.86 * pow(volts, -1.15) : -1;
+if (cm < 10 || cm > 80) cm = -1;
+Serial.print(layer); Serial.print(',');
+Serial.print(angle, 2); Serial.print(',');
+Serial.print(liftSteps); Serial.print(',');
+Serial.print(raw, 1); Serial.print(',');
+Serial.print(volts, 3); Serial.print(',');
+Serial.println(cm, 2);
+return true;
+}
+void printHeader() {
+Serial.println(F("layer,angle_deg,lift_steps,raw_adc,volts,distance_cm_est"));
+}
+bool scan() {
+setLiftDirection(true);
+printHeader();
+long liftSteps = 0;
+for (int layer = 0; layer < NUM_LAYERS; layer++) {
+long yPosition = 0;
+for (int point = 0; point < POINTS_PER_REV; point++) {
+// Integer target positions keep the total exactly one revolution.
+long target = (long)point * Y_STEPS_PER_REV / POINTS_PER_REV;
+if (!moveSteps(false, target - yPosition)) return false;
+yPosition = target;
+if (!printReading(layer, 360.0 * yPosition / Y_STEPS_PER_REV,
+liftSteps)) return false;
+}
+if (!moveSteps(false, Y_STEPS_PER_REV - yPosition)) return false;
+// Every cycle is one complete scan rotation followed by one small lift.
+if (!moveSteps(true, LIFT_STEPS_PER_LAYER)) return false;
+liftSteps += LIFT_STEPS_PER_LAYER;
+}
+if (stopRequested()) return false;
+Serial.println(F("# Scan complete. Returning the lift to its starting height."));
+setLiftDirection(false);
+bool returned = moveSteps(true, liftSteps);
+setLiftDirection(true); // Restore upward jog direction, even after q
+if (returned) {
+Serial.println(F("# Return steps complete. Send s to scan again."));
+}
+return returned;
+}
+void setup() {
+digitalWrite(ENABLE_PIN, LOW); // Keep lift supported with motor holding torque
+pinMode(ENABLE_PIN, OUTPUT);
+const byte motorPins[] = {STEP_X, STEP_Y, STEP_Z, DIR_X, DIR_Y, DIR_Z};
+for (byte i = 0; i < 6; i++) pinMode(motorPins[i], OUTPUT);
+setLiftDirection(true);
+digitalWrite(DIR_Y, Y_FORWARD);
+pinMode(SENSOR_PIN, INPUT); // No pull-up and no Wire/I2C library
+analogReference(DEFAULT);
+Serial.begin(115200);
+delay(1000);
+Serial.println(F("# t=live on/off, r=Y revolution, u=lift, s=scan+return, q=stop"));
+Serial.println(F("# Live readings use layer=-1, angle=-1, lift_steps=-1."));
+printHeader();
+}
+void loop() {
+if (Serial.available()) {
+char command = Serial.read();
+if (command >= 'A' && command <= 'Z') command += 'a' - 'A';
+if (command == '\r' || command == '
+') return;
+if (command == 'q') {
+liveReadings = false;
+stopped = true;
+Serial.println(F("# Stopped; motors holding."));
+} else if (command == 't') {
+stopped = false;
+liveReadings = !liveReadings;
+} else if (command == 'r' || command == 'u' || command == 's') {
+liveReadings = false;
+stopped = false;
+bool ok;
+if (command == 's') ok = scan();
+else ok = moveSteps(command == 'u', command == 'u' ?
+LIFT_STEPS_PER_LAYER : Y_STEPS_PER_REV);
+Serial.println(ok ? F("# Done; motors holding.") :
+F("# Stopped; check position before restarting. No automatic return."));
+}
+}
+if (liveReadings && !Serial.available()) {
+// During live readings, retain incoming commands for loop() to process.
+// printReading polls serial for stop, so use a separate single-sample path.
+int raw = analogRead(SENSOR_PIN);
+float volts = raw * ADC_REFERENCE_VOLTS / 1023.0;
+float cm = volts > 0.1 ? 27.86 * pow(volts, -1.15) : -1;
+if (cm < 10 || cm > 80) cm = -1;
+Serial.print(F("-1,-1,-1,")); Serial.print(raw); Serial.print(',');
+Serial.print(volts, 3); Serial.print(','); Serial.println(cm, 2);
+delay(200);
+}
+}
+```

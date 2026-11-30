@@ -38,38 +38,38 @@ Error: unable to open port /dev/cu.usbmodem101 for programmer arduino Failed upl
 
 ### Our Next step
 ### Fixing the problem
-Troubleshooting Process for Stepper motor:
-Checking Coil Connections: Identify the two separate coil pairs using a multimeter to determine whether the motor wires are connected in the correct configuration.
-Inspecting Motor Wiring: Check the connections between the stepper motor and the motor driver to ensure that all four wires are properly connected.
-Rechecking Driver Configuration: Verify the motor driver’s current limit and other configuration settings.
-Testing Motor Movement: Test the motor independently to determine whether the problem originates from the motor, driver, or control program.
-Reviewing the Code: Inspect the motor control program to identify possible errors in the stepping sequence, direction, or timing.
-Troubleshooting Process for Uploading error:
-Changing USB Cables: Replaced the original uploading cable with alternative cables to determine whether the connection was causing the issue.
-Changing USB-C Adapters: Tested several USB-C adapters to eliminate the possibility of an incompatible or faulty adapter.
-Checking Port Recognition: Investigated whether the computer could properly recognize the Arduino through its USB connection.
-Investigating Communication Issues: Continued examining possible problems involving the serial communication between the computer and the Arduino.
+## Troubleshooting Process for Stepper motor:
+1. Checking Coil Connections: Identify the two separate coil pairs using a multimeter to determine whether the motor wires are connected in the correct configuration.
+2. Inspecting Motor Wiring: Check the connections between the stepper motor and the motor driver to ensure that all four wires are properly connected.
+3. Rechecking Driver Configuration: Verify the motor driver’s current limit and other configuration settings.
+4. Testing Motor Movement: Test the motor independently to determine whether the problem originates from the motor, driver, or control program.
+5. Reviewing the Code: Inspect the motor control program to identify possible errors in the stepping sequence, direction, or timing.
+## Troubleshooting Process for Uploading error:
+6. Changing USB Cables: Replaced the original uploading cable with alternative cables to determine whether the connection was causing the issue.
+7. Changing USB-C Adapters: Tested several USB-C adapters to eliminate the possibility of an incompatible or faulty adapter.
+8. Checking Port Recognition: Investigated whether the computer could properly recognize the Arduino through its USB connection.
+9. Investigating Communication Issues: Continued examining possible problems involving the serial communication between the computer and the Arduino.
 ### Our future plan
 Algorithm of our 3D Scanner
 Our proposed scanning method uses both stepper motors to systematically collect distance measurements from different positions around the object. The main idea is to divide the scanning process into multiple horizontal rotations, with each rotation representing a different vertical scanning level.
 
 ### Step by Step procedure
-Initial Positioning: Place the object on the rotating platform and position the IR sensor at the starting height. Establish the initial position of both stepper motors before beginning the scanning process.
-Horizontal Scanning: Activate the Y-axis stepper motor to rotate the object slowly. The motor will move in small movement rather than continuously, allowing the IR sensor to collect distance measurements at consistent angle.
-Distance Measurement: After each motor movement, pause briefly to allow the object and sensor readings to stabilize. The IR sensor then measures the distance between itself and the object’s surface. Record each measurement alongside its corresponding rotational angle.
-Complete 360-Degree Rotation: Continue the measurement process until the rotating platform completes one full 360-degree revolution. This produces a horizontal collection of measurement points around the object.
-Vertical Adjustment: Once the horizontal scan is complete, activate the second stepper motor to raise the sensor by a small movement along the vertical axis.
-Repeat the Scanning Process: Repeat the horizontal scanning procedure at the new height. Each complete rotation generates another horizontal layer of measurement data.
-Scanning Completion: Continue raising the sensor and repeating the scanning process until the sensor reaches the maximum scanning height or the system determines that no valid object measurements are being detected within its measurement range.
-Data Processing: Combine the measurements collected at different heights and rotational positions. Convert the distance measurements and corresponding motor angles into three-dimensional coordinates to generate a point cloud representing the object’s shape.
-Progress 2
-Our Actual Approach to the Problems
+1. Initial Positioning: Place the object on the rotating platform and position the IR sensor at the starting height. Establish the initial position of both stepper motors before beginning the scanning process.
+2. Horizontal Scanning: Activate the Y-axis stepper motor to rotate the object slowly. The motor will move in small movement rather than continuously, allowing the IR sensor to collect distance measurements at consistent angle.
+3. Distance Measurement: After each motor movement, pause briefly to allow the object and sensor readings to stabilize. The IR sensor then measures the distance between itself and the object’s surface. Record each measurement alongside its corresponding rotational angle.
+4. Complete 360-Degree Rotation: Continue the measurement process until the rotating platform completes one full 360-degree revolution. This produces a horizontal collection of measurement points around the object.
+5. Vertical Adjustment: Once the horizontal scan is complete, activate the second stepper motor to raise the sensor by a small movement along the vertical axis.
+6. Repeat the Scanning Process: Repeat the horizontal scanning procedure at the new height. Each complete rotation generates another horizontal layer of measurement data.
+7. Scanning Completion: Continue raising the sensor and repeating the scanning process until the sensor reaches the maximum scanning height or the system determines that no valid object measurements are being detected within its measurement range.
+8. Data Processing: Combine the measurements collected at different heights and rotational positions. Convert the distance measurements and corresponding motor angles into three-dimensional coordinates to generate a point cloud representing the object’s shape.
+# Progress 2
+### Our Actual Approach to the Problems
 As I tried fixing the problem and wasted the whole class figuring out the solutions. I let John Deng take over and he didn’t even need to troubleshoot any problems as he don’t have any when he’s using his device. Making the problems that I faced were automatically fixed as there’s no problem to beginwith.
 
-Actual Flow of Utilizing the Progress 1 Future Plan
+### Actual Flow of Utilizing the Progress 1 Future Plan
 John were able to implement the code into our device with difference approach by instead of using VScode to using traditional Arduino IDE and get it to work. Our plan were successfully implemented by doing a 360 degree scan rotation before measuring each level up by using stepper motor to control the x-axis until there nothing were able to detect. However, our team still need to move the code from Arduino to VScode because of graphing limitation, by using VScode we’ll able to use matlab extension to plot each coordinate into 3-D plane and connect those from a cloud dots into a Mesh.
 
-Code
+### Code
 const int stepX = 2;
 const int dirX = 5;
 
@@ -121,3 +121,4 @@ if (currentTime - lastStepY >= slowSpeed) {
   digitalWrite(stepY, LOW);
   }
 }
+# Progress 3

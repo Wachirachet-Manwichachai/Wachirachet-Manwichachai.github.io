@@ -1,3 +1,4 @@
+# Progress 1
 # Step 1 CAD + Material
 The first step involve in indentifiying material crucial for the 3D scanner project. For scaanning part we need ir sensor to measure accurately, but also need the ability to trace the object which the stepper motor come in play. Lastly in order to use stepper motor we need to use stepper driver for limiting and controlling the power as motor can't handle the direct power.
 
@@ -57,6 +58,58 @@ Our proposed scanning method uses both stepper motors to systematically collect 
 5. Vertical Adjustment: Once the horizontal scan is complete, activate the second stepper motor to raise the sensor by a small movement along the vertical axis.
 6. Repeat the Scanning Process: Repeat the horizontal scanning procedure at the new height. Each complete rotation generates another horizontal layer of measurement data.
 7. Scanning Completion: Continue raising the sensor and repeating the scanning process until the sensor reaches the maximum scanning height or the system determines that no valid object measurements are being detected within its measurement range.
+8. Data Processing: Combine the measurements collected at different heights and rotational positions. Convert the distance measurements and corresponding motor angles into three-dimensional coordinates to generate a point cloud representing the object's shape.
 
-Data Processing: Combine the measurements collected at different heights and rotational positions. Convert the distance measurements and corresponding motor angles into three-dimensional coordinates to generate a point cloud representing the object's shape.
+# Progress 2
+## code
+const int stepX = 2;
+const int dirX = 5;
 
+const int stepY = 3;
+const int dirY = 6;
+
+const int enablePin = 8;
+
+// Smaller interval = faster rotation
+const unsigned long fastSpeed = 5000;
+const unsigned long slowSpeed = 20000;
+
+unsigned long lastStepX = 0;
+unsigned long lastStepY = 0;
+
+void setup() {
+  pinMode(stepX, OUTPUT);
+  pinMode(dirX, OUTPUT);
+
+  pinMode(stepY, OUTPUT);
+  pinMode(dirY, OUTPUT);
+
+  pinMode(enablePin, OUTPUT);
+
+  digitalWrite(dirX, HIGH);
+  digitalWrite(dirY, HIGH);
+
+  digitalWrite(enablePin, LOW);
+}
+
+void loop() {
+  unsigned long currentTime = micros();
+
+  // Motor 1: Fast rotation
+  if (currentTime - lastStepX >= fastSpeed) {
+    lastStepX = currentTime;
+
+    digitalWrite(stepX, HIGH);
+    delayMicroseconds(5);
+    digitalWrite(stepX, LOW);
+  }
+
+  // Motor 2: Slow rotation
+  if (currentTime - lastStepY >= slowSpeed) {
+    lastStepY = currentTime;
+
+    digitalWrite(stepY, HIGH);
+    delayMicroseconds(5);
+    digitalWrite(stepY, LOW);
+  }
+}

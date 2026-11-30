@@ -61,7 +61,11 @@ Our proposed scanning method uses both stepper motors to systematically collect 
 8. Data Processing: Combine the measurements collected at different heights and rotational positions. Convert the distance measurements and corresponding motor angles into three-dimensional coordinates to generate a point cloud representing the object's shape.
 
 # Progress 2
-## code
+### Our Actual Approach to the Problems
+As I tried fixing the problem and wasted the whole class figuring out the solutions. I let John Deng take over and he didn't even need to troubleshoot any problems as he don't have any when he's using his device. Making the problems that I faced were automatically fixed as there's no problem to beginwith.
+### Actual Flow of Utilizing the Progress 1 Future Plan
+John were able to implement the code into our device with difference approach by instead of using VScode to using traditional Arduino IDE and get it to work. Our plan were successfully implemented by doing a 360 degree scan rotation before measuring each level up by using stepper motor to control the x-axis until there nothing were able to detect. However, our team still need to move the code from Arduino to VScode because of graphing limitation, by using VScode we'll able to use matlab extension to plot each coordinate into 3-D plane and connect those from a cloud dots into a Mesh.
+### code
 const int stepX = 2;
 const int dirX = 5;
 
@@ -113,3 +117,4 @@ void loop() {
     digitalWrite(stepY, LOW);
   }
 }
+# Progress 3

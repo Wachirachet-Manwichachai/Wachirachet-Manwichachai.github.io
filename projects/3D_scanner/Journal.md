@@ -100,7 +100,7 @@ void loop() {
   unsigned long currentTime = micros();
 
   // Motor 1: Fast rotation
-  if (currentTime - lastStepX >= fastSpeed) {
+if (currentTime - lastStepX >= fastSpeed) {
     lastStepX = currentTime;
 
     digitalWrite(stepX, HIGH);
@@ -109,12 +109,12 @@ void loop() {
   }
 
   // Motor 2: Slow rotation
-  if (currentTime - lastStepY >= slowSpeed) {
-    lastStepY = currentTime;
+if (currentTime - lastStepY >= slowSpeed) {
+lastStepY = currentTime;
 
-    digitalWrite(stepY, HIGH);
-    delayMicroseconds(5);
-    digitalWrite(stepY, LOW);
+digitalWrite(stepY, HIGH);
+delayMicroseconds(5);
+digitalWrite(stepY, LOW);
   }
 }
 # Progress 3

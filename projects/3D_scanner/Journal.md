@@ -124,8 +124,10 @@ if (currentTime - lastStepY >= slowSpeed) {
 }
 ```
 # Progress 3
-# Solution
+### Solution
 C++ generally can't connect to matlab but our solution is to connect with html so it can output into 3D graph.
+### Website
+<a href="website.html" class="game-button"> Test </a>
 ### New code
 ```cpp
 #include <Arduino.h>

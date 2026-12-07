@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Scanner Terminal</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:flex;background:#10141c;color:#e6e9ef;font:14px system-ui,sans-serif}
+  #left{width:440px;display:flex;flex-direction:column;gap:8px;padding:10px;border-right:1px solid #2a3140}
+  #right{flex:1;display:flex;flex-direction:column;padding:10px;gap:6px;min-width:0}
+  h1{font-size:16px;margin:0}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+  button{background:#26324a;color:#e6e9ef;border:1px solid #3a4a6b;border-radius:6px;padding:6px 10px;cursor:pointer}
+  button:hover:not(:disabled){background:#33446a}
+  button:disabled{opacity:.4;cursor:default}
+  button.go{background:#1f6b3a}
+  button.stop{background:#8a2b2b}
+  label{display:flex;flex-direction:column;font-size:12px;color:#9aa6bd;gap:2px;width:100px}
+  input{background:#0b0e14;color:#e6e9ef;border:1px solid #2a3140;border-radius:4px;padding:4px;width:100%}
+  #log{flex:1;margin:0;background:#0b0e14;border:1px solid #2a3140;border-radius:6px;padding:8px;
+       overflow:auto;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap}
+  #cv{flex:1;width:100%;min-height:0;background:#0b0e14;border:1px solid #2a3140;border-radius:6px;cursor:grab}
+  #status,#live{font:13px ui-monospace,Menlo,monospace}
+  small{color:#9aa6bd}
+  #warn{display:none;background:#5a3b12;border:1px solid #a8741f;border-radius:6px;padding:6px 8px;font-size:12px}
+  @media (max-width:800px){body{flex-direction:column;height:auto}#left{width:100%}#cv{height:420px;flex:none}}
+</style>
+</head>
+<body>
+<div id="left">
+  <h1>3D Scanner Terminal</h1>
+  <div id="warn">Web Serial is not available here. Use desktop Chrome or Edge on an https:// page. You can still try the Demo cylinder.</div>
+
+  <div class="row">
+    <button id="bConnect" class="go">Connect</button>
+    <button id="bDisconnect" disabled>Disconnect</button>
+  </div>
+
+  <div class="row">
+    <button class="need" data-cmd="t" title="live sensor readings on/off">Live on/off (t)</button>
+    <button class="need" data-cmd="r" title="turntable one revolution">Revolve (r)</button>
+    <button class="need" data-cmd="u" title="lift one layer">Lift (u)</button>
+    <button class="need go" data-cmd="s">SCAN (s)</button>
+    <button class="need stop" data-cmd="q">STOP (q)</button>
+  </div>
+
+  <div class="row">
+    <label>D (cm)<input id="D" type="number" step="0.1" value="25"></label>
+    <label>A<input id="A" type="number" step="0.01" value="27.86"></label>
+    <label>B<input id="B" type="number" step="0.01" value="-1.15"></label>
+    <label>mm / lift step<input id="mm" type="number" step="0.0001" value="0.0025"></label>
+    <label>min radius (cm)<input id="minR" type="number" step="0.1" value="0.3"></label>
+    <button id="bRecalc">Recalculate</button>
+  </div>
+  <small>D = sensor face to turntable centre. cm = A &times; volts<sup>B</sup>. Recalculate redraws the saved rows with new settings.</small>
+
+  <div id="live">Live: --</div>
+  <pre id="log"></pre>
+
+  <div class="row">
+    <input id="cmd" placeholder="type a command letter, press Enter" style="flex:1">
+    <button id="bSend" class="need">Send</button>
+  </div>
+</div>
+
+<div id="right">
+  <div class="row">
+    <button id="bDemo">Demo cylinder</button>
+    <button id="bClear">Clear</button>
+    <button id="bXYZ">Save .xyz</button>
+    <button id="bCSV">Save .csv</button>
+    <button id="bView">Reset view</button>
+  </div>
+  <div id="status">0 rows, 0 valid points</div>
+  <canvas id="cv"></canvas>
+  <small>Drag to rotate, scroll to zoom. Colour shows height (blue = low, red = high). Your data stays in your browser and is never uploaded.</small>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let port = null, writer = null, reader = null, pipeDone = null, keepReading = false;
+let rows = [], pts = [];
+const HEADER = "layer,angle_deg,lift_steps,raw_adc,volts,distance_cm_est";
+
+/* ---------- terminal ---------- */
+function log(t) {
+  const el = $('log');
+  el.textContent += t + "\n";
+  if (el.textContent.length > 60000) el.textContent = el.textContent.slice(-40000);
+  el.scrollTop = el.scrollHeight;
+}
+function setConnected(on) {
+  $('bConnect').disabled = on || !('serial' in navigator);
+  $('bDisconnect').disabled = !on;
+  document.querySelectorAll('.need').forEach(b => b.disabled = !on);
+}
+if (!('serial' in navigator)) $('warn').style.display = 'block';
+setConnected(false);
+
+/* ---------- serial ---------- */
+async function connect() {
+  if (!('serial' in navigator)) { alert('Web Serial needs Chrome or Edge.'); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (e) { log('# Could not open the port: ' + e.message); return; }
+  writer = port.writable.getWriter();
+  keepReading = true;
+  setConnected(true);
+  log('# Connected. The Uno restarts when the port opens.');
+  readLoop();
+}
+
+async function readLoop() {
+  const decoder = new TextDecoderStream();
+  pipeDone = port.readable.pipeTo(decoder.writable).catch(() => {});
+  reader = decoder.readable.getReader();
+  let buf = '';
+  try {
+    while (keepReading) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        handleLine(buf.slice(0, i).trim());
+        buf = buf.slice(i + 1);
+      }
+    }
+  } catch (e) { log('# Read error: ' + e.message); }
+  try { reader.releaseLock(); } catch (e) {}
+  if (keepReading) {                       // ended without us asking: cable pulled?
+    log('# Connection lost.');
+    await disconnect();
+  }
+}
+
+async function disconnect() {
+  keepReading = false;
+  try { await reader.cancel(); } catch (e) {}
+  try { await pipeDone; } catch (e) {}
+  try { writer.releaseLock(); } catch (e) {}
+  try { await port.close(); } catch (e) {}
+  port = writer = reader = null;
+  setConnected(false);
+  log('# Disconnected.');
+}
+
+async function send(text) {
+  if (!writer) { log('# Not connected.'); return; }
+  try {
+    await writer.write(new TextEncoder().encode(text));
+    log('> ' + text);
+  } catch (e) { log('# Send failed: ' + e.message); }
+}
+
+/* ---------- data ---------- */
+function cfg() {
+  return { D: +$('D').value, A: +$('A').value, B: +$('B').value,
+           mm: +$('mm').value, minR: +$('minR').value };
+}
+
+function toXYZ(v) {                         // v = [layer, angle, lift, raw, volts, cm]
+  const c = cfg(), volts = v[4];
+  if (!(volts > 0.1)) return null;
+  const d = c.A * Math.pow(volts, c.B);     // cm, recalculated from volts
+  const r = c.D - d;                        // radius of the surface in cm
+  if (d < 10 || d > 80 || r <= c.minR) return null;
+  const a = v[1] * Math.PI / 180;
+  return [10 * r * Math.cos(a), 10 * r * Math.sin(a), v[2] * c.mm];   // mm
+}
+
+function handleLine(line) {
+  if (!line) return;
+  if (line.startsWith('#')) { log(line); return; }
+  const p = line.split(',');
+  if (p.length !== 6) { log(line); return; }
+  const v = p.map(Number);
+  if (v.some(isNaN)) { log(line); return; }          // header line
+  if (v[0] < 0) { showLive(v); return; }             // live reading, not part of the scan
+  addRow(v);
+  log(line);
+}
+
+function showLive(v) {
+  const c = cfg();
+  const d = v[4] > 0.1 ? c.A * Math.pow(v[4], c.B) : -1;
+  const ok = d >= 10 && d <= 80;
+  $('live').textContent = 'Live: ADC ' + v[3] + '  ' + v[4].toFixed(3) + ' V  ' +
+                          (ok ? d.toFixed(1) + ' cm' : 'out of range');
+}
+
+function addRow(v) {
+  rows.push(v);
+  const p = toXYZ(v);
+  if (p) pts.push(p);
+  updateStatus();
+  requestDraw();
+}
+
+function updateStatus() {
+  $('status').textContent = rows.length + ' rows, ' + pts.length + ' valid points';
+}
+
+function recalc() {
+  pts = rows.map(toXYZ).filter(Boolean);
+  updateStatus();
+  requestDraw();
+}
+
+function clearAll() { rows = []; pts = []; updateStatus(); requestDraw(); }
+
+function demo() {
+  clearAll();
+  const c = cfg();
+  for (let L = 0; L < 10; L++) {
+    for (let p = 0; p < 100; p++) {
+      const rad = 6 + 1.5 * Math.sin(2 * Math.PI * L / 10);
+      const d = c.D - rad;
+      const volts = Math.pow(d / c.A, 1 / c.B);
+      const lift = Math.round(2 / c.mm) * L;            // 2 mm per layer
+      rows.push([L, 360 * p / 100, lift, volts * 1023 / 5, volts, d]);
+    }
+  }
+  recalc();
+}
+
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- 3D view ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let yaw = 0.8, pitch = 0.5, zoom = 1, drawQueued = false;
+
+function requestDraw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(draw);
+}
+
+function draw() {
+  drawQueued = false;
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth * dpr, H = cv.clientHeight * dpr;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.fillStyle = '#0b0e14';
+  ctx.fillRect(0, 0, W, H);
+
+  if (!pts.length) {
+    ctx.fillStyle = '#9aa6bd';
+    ctx.font = (14 * dpr) + 'px system-ui';
+    ctx.fillText('No points yet. Press Demo, or Connect and Scan.', 20 * dpr, 30 * dpr);
+    return;
+  }
+
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const p of pts) for (let k = 0; k < 3; k++) {
+    if (p[k] < mn[k]) mn[k] = p[k];
+    if (p[k] > mx[k]) mx[k] = p[k];
+  }
+  const ctr = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2);
+  const ext = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2], 2) / 2;
+  const scale = zoom * 0.42 * Math.min(W, H) / ext;
+  const cy_ = Math.cos(yaw), sy_ = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+  const project = (x, y, z) => {
+    x -= ctr[0]; y -= ctr[1]; z -= ctr[2];
+    const x1 = x * cy_ - y * sy_, y1 = x * sy_ + y * cy_;
+    const z2 = y1 * sp + z * cp;
+    return [W / 2 + x1 * scale, H / 2 - z2 * scale];
+  };
+
+  // axes from (0, 0, lowest z): X red, Y green, Z blue
+  const o = [0, 0, mn[2]];
+  [['#e05555', [ext, 0, 0]], ['#55c070', [0, ext, 0]], ['#5588e0', [0, 0, ext]]].forEach(([col, d]) => {
+    const a = project(o[0], o[1], o[2]), b = project(o[0] + d[0], o[1] + d[1], o[2] + d[2]);
+    ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  });
+
+  const zr = Math.max(mx[2] - mn[2], 1e-6), s = Math.max(2, 3 * dpr);
+  for (const p of pts) {
+    const q = project(p[0], p[1], p[2]);
+    ctx.fillStyle = 'hsl(' + (240 - 240 * (p[2] - mn[2]) / zr) + ',90%,55%)';
+    ctx.fillRect(q[0] - s / 2, q[1] - s / 2, s, s);
+  }
+}
+
+let dragging = false, lx = 0, ly = 0;
+cv.addEventListener('mousedown', e => { dragging = true; lx = e.clientX; ly = e.clientY; cv.style.cursor = 'grabbing'; });
+window.addEventListener('mouseup', () => { dragging = false; cv.style.cursor = 'grab'; });
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  yaw += (e.clientX - lx) * 0.01;
+  pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - ly) * 0.01));
+  lx = e.clientX; ly = e.clientY;
+  requestDraw();
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.max(0.2, Math.min(10, zoom * Math.exp(-e.deltaY * 0.001)));
+  requestDraw();
+}, { passive: false });
+window.addEventListener('resize', requestDraw);
+
+/* ---------- buttons ---------- */
+$('bConnect').onclick = connect;
+$('bDisconnect').onclick = disconnect;
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
+  if (b.dataset.cmd === 's') clearAll();            // new scan = new plot
+  send(b.dataset.cmd);
+});
+$('bSend').onclick = () => { const t = $('cmd').value; if (t) send(t); $('cmd').value = ''; };
+$('cmd').addEventListener('keydown', e => { if (e.key === 'Enter') $('bSend').click(); });
+$('bRecalc').onclick = recalc;
+$('bDemo').onclick = demo;
+$('bClear').onclick = clearAll;
+$('bView').onclick = () => { yaw = 0.8; pitch = 0.5; zoom = 1; requestDraw(); };
+$('bXYZ').onclick = () => download('scan.xyz', pts.map(p => p.map(n => n.toFixed(2)).join(' ')).join('\n'));
+$('bCSV').onclick = () => download('scan_raw.csv', HEADER + '\n' + rows.map(r => r.join(',')).join('\n'));
+requestDraw();
+</script>
+</body>
+</html>

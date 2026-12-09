@@ -125,10 +125,19 @@ if (currentTime - lastStepY >= slowSpeed) {
 ```
 # Progress 3
 ### Solution
-C++ generally can't connect to matlab but our solution is to connect with html so it can output into 3D graph.
-### Website
+<img width="5712" height="4284" alt="IMG_7168" src="https://github.com/user-attachments/assets/1696c3f3-3db2-4339-8d52-5ea6cfaa3bbe" />
+<img width="4284" height="5712" alt="IMG_7167" src="https://github.com/user-attachments/assets/56e96c84-2219-480c-9ed0-a157f0419056" />
 
+One of the main challenges we encountered was finding a way to made our C++ program to visualize data 3-dimensionally. We decided to use HTML as an platform. This approach allows our C++ program to transmit the collected scanning data to a website, where it can be processed and displayed as a three-dimensional (3D) graph. We based this solution on the techniques we previously developed in our Serial Communication Project. By applying a similar serial communication method, we were able to transfer data from our scanning system to the website. This allowed us to build upon our previous experience instead of developing an entirely new communication system from scratch.
+### Website
+This is our website which is very similar to what we had done in serial communication project.
 <a href="website.html" class="game-button"> Test </a>
+### Problem
+Although we successfully established the connection between our C++ program and the website, we encountered a significant problem with the accuracy of the scanning data. The measurements displayed in the 3D graph were still considerably different from the actual shape and dimensions of the object we scanned.
+
+This suggests that the problem may not be limited to the website's visualization process. Potential sources of error include the sensor's measurement accuracy, the positioning of the scanning mechanism, inconsistencies in the motor's rotation, and the conversion of sensor readings into 3D coordinates.
+
+As a result, although our system is now capable of generating a 3D visualization, the model does not yet accurately represent the scanned object. Our next step will be to investigate the sources of these measurement errors and improve the accuracy of the scanning process. We will also need to ensure that the data transmitted from the C++ program is correctly interpreted by the website.
 ### New code
 ```cpp
 #include <Arduino.h>

@@ -16,6 +16,6 @@ Usage of MPU sensor to track spinal cord position angle.
 
 ### [3D_scanner](projects/3D_scanner/Journal.md)
 
-### [Article researching](projects/3D_scanner/Journal.md)
+### [Article researching](projects/Article.md)
 
 Each project has its own documentation and source code repository.

@@ -9,15 +9,13 @@ Welcome to my documentation website. Here you can explore my projects, their tec
 Usage of MPU sensor to track spinal cord position angle.
 
 ### [Stepper motor](projects/Stepper_motor.md)
-A brief introduction to my second project.
 
 ### [Poker game](projects/Game/Games.md)
-A brief introduction to my third project.
 
 ### [Serial Communication](projects/serial_communication/serial_communication.md)
-A brief introduction to my third project.
 
 ### [3D_scanner](projects/3D_scanner/Journal.md)
-A brief introduction to my third project.
+
+### [Article researching](projects/3D_scanner/Journal.md)
 
 Each project has its own documentation and source code repository.

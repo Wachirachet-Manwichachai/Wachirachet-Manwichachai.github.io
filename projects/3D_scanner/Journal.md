@@ -125,8 +125,8 @@ if (currentTime - lastStepY >= slowSpeed) {
 ```
 # Progress 3
 ### Solution
-<img width="5712" height="4284" alt="IMG_7168" src="https://github.com/user-attachments/assets/1696c3f3-3db2-4339-8d52-5ea6cfaa3bbe" />
-<img width="4284" height="5712" alt="IMG_7167" src="https://github.com/user-attachments/assets/56e96c84-2219-480c-9ed0-a157f0419056" />
+<img style="max-width: 100%; height: auto; display: block;" alt="IMG_7168" src="https://github.com/user-attachments/assets/1696c3f3-3db2-4339-8d52-5ea6cfaa3bbe"  />
+<img style="max-width: 100%; height: auto; display: block;" src="https://github.com/user-attachments/assets/56e96c84-2219-480c-9ed0-a157f0419056" />
 
 One of the main challenges we encountered was finding a way to made our C++ program to visualize data 3-dimensionally. We decided to use HTML as an platform. This approach allows our C++ program to transmit the collected scanning data to a website, where it can be processed and displayed as a three-dimensional (3D) graph. We based this solution on the techniques we previously developed in our Serial Communication Project. By applying a similar serial communication method, we were able to transfer data from our scanning system to the website. This allowed us to build upon our previous experience instead of developing an entirely new communication system from scratch.
 ### Website
